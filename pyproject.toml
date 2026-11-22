@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 dependencies = ["redis>=5.2"]
 
 [project.optional-dependencies]
-asgi = ["starlette>=0.41"]
+example = ["fastapi>=0.115", "uvicorn>=0.32"]
 
 [dependency-groups]
 dev = [

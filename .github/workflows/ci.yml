@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -s
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/0
+
+      # An off-by-one in the admit test must turn the suite red.
+      - name: The limit test can fail
+        run: |
+          sed -i 's/used + cost > limit/used + cost >= limit/' ratelimits/lua/fixed_window.lua
+          git diff --exit-code --quiet ratelimits && { echo "the edit did not apply"; exit 1; }
+          if uv run pytest tests/test_limiters.py -k fixed_window; then
+            echo "an off-by-one passed, so the tests check nothing"
+            exit 1
+          fi
+          git checkout ratelimits
+
+  image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -s
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/0
+
+      # The suite has to notice a limiter that trusts the caller's clock.
+      - name: The clock test can fail
+        run: |
+          sed -i "s/redis.call('TIME')/{tostring(ARGV[4]), '0'}/" ratelimits/lua/fixed_window.lua
+          git diff --exit-code --quiet ratelimits && { echo "the edit did not apply"; exit 1; }
+          if uv run pytest tests/test_limiters.py -k fixed_window; then
+            echo "a broken script passed, so the tests check nothing"
+            exit 1
+          fi
+          git checkout ratelimits
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t rate-limits .
+      - name: The image imports the app
+        run: docker run --rm rate-limits python -c "import examples.fastapi_app"
