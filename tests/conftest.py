@@ -11,7 +11,7 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 @pytest.fixture
 async def redis():
-    client = Redis.from_url(REDIS_URL)
+    client = Redis.from_url(REDIS_URL, max_connections=1000)
     await client.ping()
     yield client
     await client.aclose()
