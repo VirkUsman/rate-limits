@@ -4,14 +4,15 @@ import os
 import uuid
 
 import pytest
-from redis.asyncio import Redis
+
+from ratelimits.client import make_client
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 
 @pytest.fixture
 async def redis():
-    client = Redis.from_url(REDIS_URL, max_connections=1000)
+    client = make_client(REDIS_URL, max_connections=200)
     await client.ping()
     yield client
     await client.aclose()
