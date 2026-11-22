@@ -16,3 +16,5 @@ class Decision:
     remaining: int
     # Milliseconds until a retry could succeed. 0 when allowed.
     retry_after_ms: int
+    # True when Redis could not be asked and the answer is the configured fallback.
+    degraded: bool = False
