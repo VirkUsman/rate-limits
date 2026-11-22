@@ -171,3 +171,14 @@ async def test_scripts_survive_script_flush(redis, prefix, flush):
     assert (await fw.hit("u")).allowed
     await redis.script_flush()
     assert (await fw.hit("u")).allowed
+
+
+async def test_a_cost_above_the_limit_is_an_error_not_a_retry_hint(redis, prefix):
+    tb = TokenBucket(redis, capacity=5, refill_per_sec=1, prefix=prefix)
+    fw = FixedWindow(redis, limit=5, window_ms=1000, prefix=prefix)
+    # Before the check existed this returned retry_after_ms=3000, and waiting 3 s
+    # then asking again returned 3000 again, for ever.
+    with pytest.raises(ValueError):
+        await tb.hit("u", cost=8)
+    with pytest.raises(ValueError):
+        await fw.hit("u", cost=6)

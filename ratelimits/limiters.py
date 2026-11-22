@@ -12,12 +12,20 @@ def _decision(raw: Sequence[int]) -> Decision:
     return Decision(allowed=bool(raw[0]), remaining=int(raw[1]), retry_after_ms=int(raw[2]))
 
 
+def _check_cost(cost: int, ceiling: int) -> None:
+    if cost < 1:
+        raise ValueError("cost must be at least 1")
+    if cost > ceiling:
+        raise ValueError(f"cost {cost} can never fit in a limit of {ceiling}")
+
+
 class FixedWindow:
     def __init__(self, redis: Redis, limit: int, window_ms: int, prefix: str = "rl:fw"):
         self.limit, self.window_ms, self.prefix = limit, window_ms, prefix
         self._script = redis.register_script(load_script("fixed_window"))
 
     async def hit(self, subject: str, cost: int = 1) -> Decision:
+        _check_cost(cost, self.limit)
         raw = await self._script(
             keys=[f"{self.prefix}:{subject}"], args=[self.limit, self.window_ms, cost]
         )
@@ -51,10 +59,13 @@ class SlidingCounter:
 
 class TokenBucket:
     def __init__(self, redis: Redis, capacity: int, refill_per_sec: float, prefix: str = "rl:tb"):
+        if refill_per_sec <= 0:
+            raise ValueError("refill_per_sec must be positive")
         self.capacity, self.refill_per_sec, self.prefix = capacity, refill_per_sec, prefix
         self._script = redis.register_script(load_script("token_bucket"))
 
     async def hit(self, subject: str, cost: int = 1) -> Decision:
+        _check_cost(cost, self.capacity)
         raw = await self._script(
             keys=[f"{self.prefix}:{subject}"],
             args=[self.capacity, self.refill_per_sec, cost],
