@@ -1,7 +1,5 @@
 # rate-limits
 
-_Built with AI assistance._
-
 Five rate limiters written as Redis Lua scripts, so the check and the update are
 one atomic step, plus a small ASGI middleware and a guard that decides what
 happens when Redis is unreachable. Every behaviour claimed below is pinned by a
